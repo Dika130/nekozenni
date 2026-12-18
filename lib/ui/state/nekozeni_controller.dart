@@ -381,14 +381,29 @@ class NekoZeniController extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> deleteCategory(int categoryId) async {
+  bool canDeleteCategory(int categoryId) {
     final target = categoryById(categoryId);
-    if (target == null || target.isDefault) return;
+    if (target == null) return false;
+    return categoriesByType(target.type).length > 1;
+  }
 
-    // Fallback category of the same type
-    final fallback = _categories.firstWhere(
-      (c) => c.type == target.type && c.id != categoryId && c.isDefault,
-      orElse: () => _categories.firstWhere((c) => c.id != categoryId),
+  int transactionCountForCategory(int categoryId) {
+    return _transactions.where((t) => t.categoryId == categoryId).length;
+  }
+
+  Future<bool> deleteCategory(int categoryId) async {
+    final target = categoryById(categoryId);
+    if (target == null) return false;
+
+    final sameTypeOthers =
+        _categories.where((c) => c.type == target.type && c.id != categoryId).toList();
+    // Always keep at least 1 category per transaction type
+    if (sameTypeOthers.isEmpty) return false;
+
+    // Prefer "Lainnya" / "Pemasukan Lain" as fallback, otherwise first remaining category
+    final fallback = sameTypeOthers.firstWhere(
+      (c) => c.name.toLowerCase().contains('lain'),
+      orElse: () => sameTypeOthers.first,
     );
 
     _transactions = _transactions
@@ -413,6 +428,7 @@ class NekoZeniController extends ChangeNotifier {
     _rebuildMlModel();
     await _persist();
     notifyListeners();
+    return true;
   }
 
   // ===== RECURRING BILLS & STYLED NOTIFICATIONS =====

@@ -2,12 +2,15 @@ import 'package:excel/excel.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nekozeni/data/seed/default_data.dart';
 import 'package:nekozeni/data/services/excel_export_service.dart';
+import 'package:nekozeni/data/services/local_storage_service.dart';
 import 'package:nekozeni/domain/models/category_model.dart';
 import 'package:nekozeni/domain/models/rank_status.dart';
 import 'package:nekozeni/domain/models/transaction_model.dart';
 import 'package:nekozeni/domain/models/user_settings_model.dart';
 import 'package:nekozeni/domain/services/ml_classifier_service.dart';
 import 'package:nekozeni/domain/services/rank_streak_service.dart';
+import 'package:nekozeni/ui/state/nekozeni_controller.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   group('On-Device ML Classifier', () {
@@ -229,6 +232,36 @@ void main() {
       expect(decoded.tables.keys, containsAll(['Ringkasan', 'Detail Transaksi', 'Tagihan Rutin']));
       expect(decoded.tables['Detail Transaksi']!.maxRows, txs.length + 1);
       expect(decoded.tables['Tagihan Rutin']!.maxRows, bills.length + 1);
+    });
+  });
+
+  group('Delete Category & Delete Transaction', () {
+    test('deletes default & custom categories safely and reassigns transactions',
+        () async {
+      SharedPreferences.setMockInitialValues({});
+      final controller = NekoZeniController(
+        storage: LocalStorageService(forceMemoryOrPrefs: true),
+      );
+      await controller.init();
+
+      final initialCatCount = controller.categories.length;
+      // Delete a default expense category (id=1, Makan & Minum)
+      final deleted = await controller.deleteCategory(1);
+      expect(deleted, isTrue);
+      expect(controller.categories.length, initialCatCount - 1);
+      expect(controller.categoryById(1), isNull);
+      // Transactions previously in category 1 should be safely reassigned
+      expect(controller.transactions.where((t) => t.categoryId == 1), isEmpty);
+
+      // Delete income & expense transactions and verify balance updates + Undo restore
+      final beforeBalance = controller.totalBalance;
+      final firstTx = controller.transactions.first;
+      final removed = await controller.deleteTransaction(firstTx.id);
+      expect(removed, isNotNull);
+      expect(controller.totalBalance, isNot(beforeBalance));
+
+      await controller.restoreTransaction(removed!);
+      expect(controller.totalBalance, beforeBalance);
     });
   });
 }

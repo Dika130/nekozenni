@@ -147,6 +147,55 @@ class _QuickAddSheetState extends State<QuickAddSheet> {
     }
   }
 
+  Future<void> _deleteCurrent() async {
+    final existing = widget.existingTransaction;
+    if (existing == null) return;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: CyberNekoColors.surface,
+        title: Text('Hapus ${existing.type.label}?'),
+        content: Text(
+          'Hapus "${existing.note.isNotEmpty ? existing.note : existing.type.label}" sebesar ${NekoFormatters.rupiah(existing.amount)}?',
+          style: const TextStyle(color: CyberNekoColors.textSecondary),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Batal'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: CyberNekoColors.danger,
+              foregroundColor: CyberNekoColors.white,
+            ),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+
+    final messenger = ScaffoldMessenger.of(context);
+    final removed = await widget.controller.deleteTransaction(existing.id);
+    if (mounted) Navigator.of(context).pop();
+
+    if (removed != null) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text('${removed.type.label} dihapus'),
+          action: SnackBarAction(
+            label: 'Undo',
+            onPressed: () => widget.controller.restoreTransaction(removed),
+          ),
+        ),
+      );
+    }
+  }
+
   Future<void> _save() async {
     final amount =
         double.tryParse(_amountCtrl.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
@@ -226,6 +275,15 @@ class _QuickAddSheetState extends State<QuickAddSheet> {
                   style: Theme.of(context).textTheme.headlineSmall,
                 ),
                 const Spacer(),
+                if (_isEditing)
+                  IconButton(
+                    tooltip: 'Hapus Transaksi',
+                    onPressed: _deleteCurrent,
+                    icon: const Icon(
+                      Icons.delete_outline_rounded,
+                      color: CyberNekoColors.danger,
+                    ),
+                  ),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(
@@ -511,7 +569,7 @@ class _QuickAddSheetState extends State<QuickAddSheet> {
             ),
             const SizedBox(height: 16),
 
-            // Date + Save CTA
+            // Date + Delete (when editing) + Save CTA
             Row(
               children: [
                 OutlinedButton.icon(
@@ -519,12 +577,27 @@ class _QuickAddSheetState extends State<QuickAddSheet> {
                   icon: const Icon(Icons.calendar_today_rounded, size: 15),
                   label: Text(NekoFormatters.shortDate(_selectedDate)),
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: 10),
+                if (_isEditing) ...[
+                  OutlinedButton(
+                    onPressed: _deleteCurrent,
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: CyberNekoColors.danger,
+                      side: const BorderSide(color: CyberNekoColors.danger),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 14,
+                      ),
+                    ),
+                    child: const Icon(Icons.delete_outline_rounded, size: 18),
+                  ),
+                  const SizedBox(width: 10),
+                ],
                 Expanded(
                   child: ElevatedButton.icon(
                     onPressed: _save,
                     icon: const Icon(Icons.bolt_rounded, size: 18),
-                    label: Text(_isEditing ? 'Simpan Perubahan' : 'Simpan Transaksi'),
+                    label: Text(_isEditing ? 'Simpan' : 'Simpan Transaksi'),
                   ),
                 ),
               ],

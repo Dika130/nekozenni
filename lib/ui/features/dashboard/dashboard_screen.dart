@@ -593,6 +593,22 @@ class DashboardScreen extends StatelessWidget {
                         controller: controller,
                         existingTransaction: tx,
                       ),
+                      onDelete: () async {
+                        final messenger = ScaffoldMessenger.of(context);
+                        final removed = await controller.deleteTransaction(tx.id);
+                        if (removed != null) {
+                          messenger.showSnackBar(
+                            SnackBar(
+                              content: Text('${removed.type.label} dihapus'),
+                              action: SnackBarAction(
+                                label: 'Undo',
+                                onPressed: () =>
+                                    controller.restoreTransaction(removed),
+                              ),
+                            ),
+                          );
+                        }
+                      },
                     ),
                   );
                 }),
@@ -688,11 +704,13 @@ class _RecentTransactionTile extends StatelessWidget {
     required this.tx,
     required this.category,
     required this.onTap,
+    required this.onDelete,
   });
 
   final TransactionItem tx;
   final ExpenseCategory? category;
   final VoidCallback onTap;
+  final VoidCallback onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -702,7 +720,7 @@ class _RecentTransactionTile extends StatelessWidget {
     final isIncome = tx.type == TransactionType.income;
 
     return CyberCard(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      padding: const EdgeInsets.fromLTRB(14, 12, 6, 12),
       onTap: onTap,
       child: Row(
         children: [
@@ -761,7 +779,7 @@ class _RecentTransactionTile extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: 6),
           Text(
             '${isIncome ? '+' : '-'}${NekoFormatters.rupiah(tx.amount)}',
             style: TextStyle(
@@ -771,6 +789,16 @@ class _RecentTransactionTile extends StatelessWidget {
               fontWeight: FontWeight.w800,
               fontSize: 13.5,
               fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+          IconButton(
+            tooltip: 'Hapus Transaksi',
+            visualDensity: VisualDensity.compact,
+            onPressed: onDelete,
+            icon: const Icon(
+              Icons.delete_outline_rounded,
+              size: 18,
+              color: CyberNekoColors.textMuted,
             ),
           ),
         ],

@@ -61,6 +61,57 @@ class _CategoriesAndSettingsScreenState
     }
   }
 
+  Future<void> _confirmDeleteCategory(ExpenseCategory cat) async {
+    if (!widget.controller.canDeleteCategory(cat.id)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Minimal harus tersisa 1 kategori ${cat.type.label.toLowerCase()}.',
+          ),
+        ),
+      );
+      return;
+    }
+
+    final txCount = widget.controller.transactionCountForCategory(cat.id);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: CyberNekoColors.surface,
+        title: Text('Hapus Kategori "${cat.name}"?'),
+        content: Text(
+          txCount > 0
+              ? 'Ada $txCount transaksi di kategori ini. Transaksi tersebut akan otomatis dipindahkan ke kategori pengganti agar data tetap aman.'
+              : 'Kategori "${cat.name}" akan dihapus permanen dari daftar.',
+          style: const TextStyle(color: CyberNekoColors.textSecondary),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Batal'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: CyberNekoColors.danger,
+              foregroundColor: CyberNekoColors.white,
+            ),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true) {
+      final deleted = await widget.controller.deleteCategory(cat.id);
+      if (deleted && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Kategori "${cat.name}" berhasil dihapus')),
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -263,17 +314,17 @@ class _CategoriesAndSettingsScreenState
                             color: CyberNekoColors.textSecondary,
                           ),
                         ),
-                        if (!cat.isDefault)
-                          IconButton(
-                            tooltip: 'Hapus Kategori',
-                            onPressed: () =>
-                                widget.controller.deleteCategory(cat.id),
-                            icon: const Icon(
-                              Icons.delete_outline_rounded,
-                              size: 19,
-                              color: CyberNekoColors.danger,
-                            ),
+                        IconButton(
+                          tooltip: 'Hapus Kategori',
+                          onPressed: () => _confirmDeleteCategory(cat),
+                          icon: Icon(
+                            Icons.delete_outline_rounded,
+                            size: 19,
+                            color: widget.controller.canDeleteCategory(cat.id)
+                                ? CyberNekoColors.danger
+                                : CyberNekoColors.textMuted,
                           ),
+                        ),
                       ],
                     ),
                   ),
@@ -383,6 +434,58 @@ class _CategoryEditorDialogState extends State<CategoryEditorDialog> {
         mlKeywords: keywords,
       );
       if (mounted) Navigator.of(context).pop(created);
+    }
+  }
+
+  Future<void> _confirmDeleteCategory(ExpenseCategory cat) async {
+    if (!widget.controller.canDeleteCategory(cat.id)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Minimal harus tersisa 1 kategori ${cat.type.label.toLowerCase()}.',
+          ),
+        ),
+      );
+      return;
+    }
+
+    final txCount = widget.controller.transactionCountForCategory(cat.id);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: CyberNekoColors.surface,
+        title: Text('Hapus Kategori "${cat.name}"?'),
+        content: Text(
+          txCount > 0
+              ? 'Ada $txCount transaksi di kategori ini. Transaksi tersebut akan otomatis dipindahkan ke kategori pengganti agar data tetap aman.'
+              : 'Kategori "${cat.name}" akan dihapus permanen dari daftar.',
+          style: const TextStyle(color: CyberNekoColors.textSecondary),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Batal'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: CyberNekoColors.danger,
+              foregroundColor: CyberNekoColors.white,
+            ),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true) {
+      final deleted = await widget.controller.deleteCategory(cat.id);
+      if (deleted && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Kategori "${cat.name}" berhasil dihapus')),
+        );
+        Navigator.of(context).pop();
+      }
     }
   }
 
@@ -506,17 +609,45 @@ class _CategoryEditorDialogState extends State<CategoryEditorDialog> {
               }).toList(),
             ),
             const SizedBox(height: 18),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton.icon(
-                onPressed: _save,
-                icon: const Icon(Icons.check_rounded),
-                label: Text(
-                  widget.existing == null
-                      ? 'Simpan Kategori'
-                      : 'Perbarui Kategori',
+            Row(
+              children: [
+                if (widget.existing != null) ...[
+                  OutlinedButton.icon(
+                    onPressed: widget.controller
+                            .canDeleteCategory(widget.existing!.id)
+                        ? () => _confirmDeleteCategory(widget.existing!)
+                        : null,
+                    icon: const Icon(
+                      Icons.delete_outline_rounded,
+                      size: 18,
+                      color: CyberNekoColors.danger,
+                    ),
+                    label: const Text(
+                      'Hapus',
+                      style: TextStyle(color: CyberNekoColors.danger),
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      side: const BorderSide(color: CyberNekoColors.danger),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 14,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                ],
+                Expanded(
+                  child: ElevatedButton.icon(
+                    onPressed: _save,
+                    icon: const Icon(Icons.check_rounded),
+                    label: Text(
+                      widget.existing == null
+                          ? 'Simpan Kategori'
+                          : 'Perbarui Kategori',
+                    ),
+                  ),
                 ),
-              ),
+              ],
             ),
           ],
         ),

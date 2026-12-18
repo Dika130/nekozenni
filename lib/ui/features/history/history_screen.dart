@@ -46,6 +46,22 @@ class _HistoryScreenState extends State<HistoryScreen> {
     }
   }
 
+  Future<void> _deleteWithUndo(TransactionItem tx) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final removed = await widget.controller.deleteTransaction(tx.id);
+    if (removed != null) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text('${removed.type.label} dihapus'),
+          action: SnackBarAction(
+            label: 'Undo',
+            onPressed: () => widget.controller.restoreTransaction(removed),
+          ),
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final month = widget.controller.selectedMonth;
@@ -270,26 +286,9 @@ class _HistoryScreenState extends State<HistoryScreen> {
                                     color: CyberNekoColors.danger,
                                   ),
                                 ),
-                                onDismissed: (_) async {
-                                  final messenger =
-                                      ScaffoldMessenger.of(context);
-                                  final removed = await widget.controller
-                                      .deleteTransaction(tx.id);
-                                  if (removed != null) {
-                                    messenger.showSnackBar(
-                                      SnackBar(
-                                        content: const Text('Transaksi dihapus'),
-                                        action: SnackBarAction(
-                                          label: 'Undo',
-                                          onPressed: () => widget.controller
-                                              .restoreTransaction(removed),
-                                        ),
-                                      ),
-                                    );
-                                  }
-                                },
+                                onDismissed: (_) => _deleteWithUndo(tx),
                                 child: CyberCard(
-                                  padding: const EdgeInsets.all(13),
+                                  padding: const EdgeInsets.fromLTRB(13, 12, 6, 12),
                                   onTap: () => QuickAddSheet.show(
                                     context,
                                     controller: widget.controller,
@@ -376,6 +375,16 @@ class _HistoryScreenState extends State<HistoryScreen> {
                                           fontFeatures: const [
                                             FontFeature.tabularFigures(),
                                           ],
+                                        ),
+                                      ),
+                                      IconButton(
+                                        tooltip: 'Hapus Transaksi',
+                                        visualDensity: VisualDensity.compact,
+                                        onPressed: () => _deleteWithUndo(tx),
+                                        icon: const Icon(
+                                          Icons.delete_outline_rounded,
+                                          size: 18,
+                                          color: CyberNekoColors.textMuted,
                                         ),
                                       ),
                                     ],
